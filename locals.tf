@@ -274,6 +274,7 @@ locals {
       ilb_ip           = google_compute_address.compute_address["ilb-ip"].address
       ext_gw           = google_compute_subnetwork.compute_subnetwork["untrust-subnet-1"].gateway_address
       int_gw           = google_compute_subnetwork.compute_subnetwork["trust-subnet-1"].gateway_address
+      int_cidr         = google_compute_subnetwork.compute_subnetwork["trust-subnet-1"].ip_cidr_range
       fgsp             = local.fgsp
       ha_index         = "1"
       peerip           = google_compute_address.compute_address["fgt2-trust-ip"].address
@@ -293,6 +294,7 @@ locals {
       ilb_ip           = google_compute_address.compute_address["ilb-ip"].address
       ext_gw           = google_compute_subnetwork.compute_subnetwork["untrust-subnet-1"].gateway_address
       int_gw           = google_compute_subnetwork.compute_subnetwork["trust-subnet-1"].gateway_address
+      int_cidr         = google_compute_subnetwork.compute_subnetwork["trust-subnet-1"].ip_cidr_range
       fgsp             = local.fgsp
       ha_index         = "2"
       peerip           = google_compute_address.compute_address["fgt1-trust-ip"].address

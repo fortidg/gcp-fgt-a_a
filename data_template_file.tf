@@ -14,6 +14,7 @@ locals {
       ilb_ip           = value.ilb_ip
       ext_gw           = value.ext_gw
       int_gw           = value.int_gw
+      int_cidr         = value.int_cidr
       fgsp             = value.fgsp
       ha_index         = value.ha_index
       peerip           = value.peerip
