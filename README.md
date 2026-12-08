@@ -3,16 +3,26 @@
 ## How do you run these?
 
 1. Log into GCP console and open a cloud shell.
-1. use `git clone https://github.com/fortidg/gcp-fgt-a_a.git` to clone this repo.
-1. Open `terraform.tfvars.example`Change the name to 'terraform.tfvars' update the required variables (project, region, zone zone2, prefix, fortigate_vm_image, fortigate_machine_type)   
+1. Clone the parent repository with `git clone --recurse-submodules https://github.com/FortinetCloudCSE/GCP_Solutions.git`, then work in `GCP_Solutions/terraform/gcp-fgt-a_a`. This template loads the sibling `../fortigate-module` directory.
+1. Copy `terraform.tfvars.example` to `terraform.tfvars` and update the required variables (project, region, zone, zone2, prefix, fortigate_version, fortigate_license_type, fortigate_machine_type).
 1. Run `terraform get`.
 1. Run `terraform init`.
 1. Run `terraform plan`.
 1. If the plan looks good, run `terraform apply`.
 
+The FortiGate VMs, log disks, and unmanaged instance groups are now created by
+`../fortigate-module`. The VPCs, addresses, firewall rules, load balancers,
+Cloud NAT, and FortiOS configuration template remain here. The `moved.tf`
+blocks map the six existing resource state addresses to the module. For an
+existing deployment, run `terraform init` and review `terraform plan` before
+applying. In particular, check for VM or disk replacement if you change the
+machine type, image, or disk settings at the same time.
+
 ### Licensing
 
 There are three options for licensing the FortiGate VMs:
+
+The FortiGate image defaults to the latest image in the `fortigate-<version>-<license_type>` family in `fortigcp-project-001`. Set `fortigate_version` to a two digit FortiOS version such as `"74"` or `"76"`, and set `fortigate_license_type` to `"byol"` or `"payg"`. FortiFlex and BYOL bootstrapping both use a BYOL image. To pin an exact image, set `fortigate_vm_image` to its full `projects/.../global/images/...` path; this overrides the family selection. The image license type is separate from `license_type`, which controls bootstrapping.
 
 "flex" (default) - Set license_type to "flex" and add two unused FortiFlex tokens to the "flex_tokens" variable.  Ensure you are using the BYOL FortiGate image.  For Example:
 

@@ -6,29 +6,10 @@ locals {
   zone   = var.zone
   zone2  = var.zone2
 
-  # Machine family detection and configuration
-  machine_family = split("-", var.fortigate_machine_type)[0]
-  is_c4_family   = contains(["c4", "c4a"], local.machine_family)
-  is_c4a_family  = local.machine_family == "c4a"
-  is_c4_family_standard = local.machine_family == "c4"
-
-  # Machine family specific configurations
-  # C4 and C4A families require hyperdisk-balanced disks
-  # N2 family uses standard persistent disks
-  machine_config = {
-    disk_type = local.is_c4_family ? "hyperdisk-balanced" : "pd-standard"
-    # Network interface count limits (if needed for future expansion)
-    max_network_interfaces = local.is_c4_family ? 8 : 8  # Both support up to 8 interfaces
-  }
-
-  fortigate_machine_type = var.fortigate_machine_type
-  fortigate_vm_image     = var.fortigate_vm_image
-
-
   fortigate_license_files = var.fortigate_license_files
   flex_tokens             = var.flex_tokens
   license_type            = var.license_type
-  fgsp                  = var.fgsp
+  fgsp                    = var.fgsp
 
   #######################
   # Static IPs
@@ -158,103 +139,6 @@ locals {
   }
 
   #######################
-  # Compute disks
-  #######################
-
-  compute_disks = {
-    "fgt1-logdisk" = {
-      name = "fgt1-logdisk-${random_string.string.result}"
-      size = 30
-      type = local.machine_config.disk_type
-      zone = local.zone
-    }
-    "fgt2-logdisk" = {
-      name = "fgt2-logdisk-${random_string.string.result}"
-      size = 30
-      type = local.machine_config.disk_type
-      zone = local.zone2
-    }
-  }
-
-  #######################
-  # Compute instances
-  #######################
-
-  compute_instances = {
-    fgt1_instance = {
-      name         = "${local.prefix}-fgt1-${random_string.string.result}"
-      zone         = local.zone
-      machine_type = local.fortigate_machine_type
-
-      can_ip_forward = "true"
-      tags           = ["fgt"]
-
-      boot_disk_initialize_params_image = local.fortigate_vm_image
-
-      attached_disk = [{
-        source = google_compute_disk.compute_disk["fgt1-logdisk"].name
-      }]
-
-      network_interface = [{
-        network    = google_compute_network.compute_network["untrust-vpc"].name
-        subnetwork = google_compute_subnetwork.compute_subnetwork["untrust-subnet-1"].name
-        network_ip = google_compute_address.compute_address["fgt1-untrust-ip"].address
-        access_config = [{
-          nat_ip = google_compute_address.compute_address["fgt1-static-ip"].address
-        }]
-        },
-        {
-          network       = google_compute_network.compute_network["trust-vpc"].name
-          subnetwork    = google_compute_subnetwork.compute_subnetwork["trust-subnet-1"].name
-          network_ip    = google_compute_address.compute_address["fgt1-trust-ip"].address
-          access_config = []
-      }]
-
-      metadata = {
-        user-data = local.rendered_templates["fgt1-template"]
-      }
-      service_account_scopes    = ["cloud-platform"]
-      allow_stopping_for_update = true
-    }
-
-    fgt2_instance = {
-      name         = "${local.prefix}-fgt2-${random_string.string.result}"
-      zone         = local.zone2
-      machine_type = local.fortigate_machine_type
-
-      can_ip_forward = "true"
-      tags           = ["fgt"]
-
-      boot_disk_initialize_params_image = local.fortigate_vm_image
-
-      attached_disk = [{
-        source = google_compute_disk.compute_disk["fgt2-logdisk"].name
-      }]
-
-      network_interface = [{
-        network    = google_compute_network.compute_network["untrust-vpc"].name
-        subnetwork = google_compute_subnetwork.compute_subnetwork["untrust-subnet-1"].name
-        network_ip = google_compute_address.compute_address["fgt2-untrust-ip"].address
-        access_config = [{
-          nat_ip = google_compute_address.compute_address["fgt2-static-ip"].address
-        }]
-        },
-        {
-          network       = google_compute_network.compute_network["trust-vpc"].name
-          subnetwork    = google_compute_subnetwork.compute_subnetwork["trust-subnet-1"].name
-          network_ip    = google_compute_address.compute_address["fgt2-trust-ip"].address
-          access_config = []
-      }]
-
-      metadata = {
-        user-data = local.rendered_templates["fgt2-template"]
-      }
-      service_account_scopes    = ["cloud-platform"]
-      allow_stopping_for_update = true
-    }
-  }
-
-  #######################
   # Template Files
   #######################
 
@@ -305,29 +189,14 @@ locals {
   # load balancers info
   #######################
 
-  #instance groups
-
-  umigs = {
-    "fgt1-umig" = {
-      name      = "${local.prefix}-fgt1-umig-${random_string.string.result}"
-      zone      = local.zone
-      instances = [google_compute_instance.compute_instance["fgt1_instance"].self_link]
-    }
-    "fgt2-umig" = {
-      name      = "${local.prefix}-fgt2-umig-${random_string.string.result}"
-      zone      = local.zone2
-      instances = [google_compute_instance.compute_instance["fgt2_instance"].self_link]
-    }
-  }
-
   # back end sets
   ibess = {
     "ilb_bes1" = {
       name    = "${local.prefix}-ilb-bes1-${random_string.string.result}"
       region  = local.region
       network = google_compute_network.compute_network["trust-vpc"].self_link
-      group1  = google_compute_instance_group.fgt-umigs["fgt1-umig"].self_link
-      group2  = google_compute_instance_group.fgt-umigs["fgt2-umig"].self_link
+      group1  = module.fortigates.instance_groups["fgt1_instance"].self_link
+      group2  = module.fortigates.instance_groups["fgt2_instance"].self_link
     }
   }
   ebess = {
@@ -335,8 +204,8 @@ locals {
       name                  = "${local.prefix}-elb-bes1-${random_string.string.result}"
       region                = local.region
       load_balancing_scheme = "EXTERNAL"
-      group1                = google_compute_instance_group.fgt-umigs["fgt1-umig"].self_link
-      group2                = google_compute_instance_group.fgt-umigs["fgt2-umig"].self_link
+      group1                = module.fortigates.instance_groups["fgt1_instance"].self_link
+      group2                = module.fortigates.instance_groups["fgt2_instance"].self_link
     }
   }
 
